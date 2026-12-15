@@ -17,22 +17,26 @@ from PIL import Image, ImageDraw, ImageFont
 BOT_TOKEN = "9125970205:AAHt5OBfSXsXedVL9VieGkIcifPSzgAonoE"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FONT_PATH = os.path.join(BASE_DIR, "DejaVuSans.ttf")
+FONT_PATH = os.path.join(BASE_DIR, "NotoSansArmenian-Regular.ttf")
 SANTA_BG_PATH = os.path.join(BASE_DIR, "santa_bg.png")
 
-FALLBACK_FONT_URL = "https://github.com/dejavu-fonts/dejavu-fonts/raw/master/ttf/DejaVuSans.ttf"
-FALLBACK_FONT_LOCAL = "/tmp/DejaVuSans.ttf"
+FALLBACK_FONT_URLS = [
+    "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarmenian/NotoSansArmenian%5Bwdth%2Cwght%5D.ttf",
+    "https://raw.githubusercontent.com/googlefonts/noto-fonts/main/hinted/ttf/NotoSansArmenian/NotoSansArmenian-Regular.ttf",
+]
+FALLBACK_FONT_LOCAL = "/tmp/NotoSansArmenian.ttf"
 
 # Ըստ ցանկության՝ Gemini API բանալի
 GEMINI_API_KEY = ""
 
 FONT_CANDIDATES = [
     FONT_PATH,
-    os.path.join(BASE_DIR, "NotoSansArmenian-Regular.ttf"),
-    "DejaVuSans.ttf",
+    os.path.join(BASE_DIR, "DejaVuSans.ttf"),
+    os.path.join(BASE_DIR, "NotoSansArmenian[wdth,wght].ttf"),
     "NotoSansArmenian-Regular.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "DejaVuSans.ttf",
     "/usr/share/fonts/truetype/noto/NotoSansArmenian-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     FALLBACK_FONT_LOCAL,
 ]
 
@@ -44,6 +48,18 @@ class LetterForm(StatesGroup):
     waiting_for_letter = State()
 
 
+def _download_fallback_font() -> str | None:
+    """Փորձում է ներբեռնել հայերեն տառատեսակը պահեստային հղումներից։"""
+    for url in FALLBACK_FONT_URLS:
+        try:
+            urllib.request.urlretrieve(url, FALLBACK_FONT_LOCAL)
+            if os.path.exists(FALLBACK_FONT_LOCAL) and os.path.getsize(FALLBACK_FONT_LOCAL) > 10000:
+                return FALLBACK_FONT_LOCAL
+        except Exception as e:
+            print(f"Չհաջողվեց բեռնել տառատեսակը ({url}): {e}")
+    return None
+
+
 def load_font(size: int):
     """Բեռնում է հայերեն աջակցող տառատեսակը հասանելի ճանապարհներից որևէ մեկից։"""
     for path in FONT_CANDIDATES:
@@ -53,17 +69,16 @@ def load_font(size: int):
             except OSError:
                 continue
 
-    if not os.path.exists(FALLBACK_FONT_LOCAL):
+    downloaded = _download_fallback_font()
+    if downloaded:
         try:
-            urllib.request.urlretrieve(FALLBACK_FONT_URL, FALLBACK_FONT_LOCAL)
-            if os.path.exists(FALLBACK_FONT_LOCAL):
-                return ImageFont.truetype(FALLBACK_FONT_LOCAL, size)
-        except Exception as e:
-            print(f"Չհաջողվեց բեռնել տառատեսակը: {e}")
+            return ImageFont.truetype(downloaded, size)
+        except OSError:
+            pass
 
     raise RuntimeError(
-        "Հայերեն տառատեսակ չգտնվեց (DejaVuSans.ttf կամ NotoSansArmenian-Regular.ttf): "
-        "Համոզվիր, որ .ttf ֆայլը գտնվում է նախագծի թղթապանակում և ներառված է Railway deploy-ում։"
+        "Հայերեն տառատեսակ չգտնվեց (NotoSansArmenian-Regular.ttf կամ DejaVuSans.ttf): "
+        "Դիր .ttf ֆայլը santa.py-ի կողքին և ներառիր Railway deploy-ում։"
     )
 
 
