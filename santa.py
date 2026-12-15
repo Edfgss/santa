@@ -1,9 +1,9 @@
-
 import asyncio
 import io
 import os
 import re
 import textwrap
+import urllib.request
 from datetime import datetime
 
 from aiogram import Bot, Dispatcher, Router
@@ -15,18 +15,25 @@ from PIL import Image, ImageDraw, ImageFont
 
 # 1. ԿԱՐԳԱՎՈՐՈՒՄՆԵՐ
 BOT_TOKEN = "9125970205:AAHt5OBfSXsXedVL9VieGkIcifPSzgAonoE"
-FONT_PATH = "DejaVuSans.ttf"  # Դիր ֆայլը հենց բոտի կողքին և ավելացրու git-ում
-SANTA_BG_PATH = "santa_bg.png"  # Ըստ ցանկության՝ պատրաստի ֆոնային նկար
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FONT_PATH = os.path.join(BASE_DIR, "DejaVuSans.ttf")
+SANTA_BG_PATH = os.path.join(BASE_DIR, "santa_bg.png")
+
+FALLBACK_FONT_URL = "https://github.com/dejavu-fonts/dejavu-fonts/raw/master/ttf/DejaVuSans.ttf"
+FALLBACK_FONT_LOCAL = "/tmp/DejaVuSans.ttf"
 
 # Ըստ ցանկության՝ Gemini API բանալի
 GEMINI_API_KEY = ""
 
 FONT_CANDIDATES = [
     FONT_PATH,
+    os.path.join(BASE_DIR, "NotoSansArmenian-Regular.ttf"),
     "DejaVuSans.ttf",
     "NotoSansArmenian-Regular.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/noto/NotoSansArmenian-Regular.ttf",
+    FALLBACK_FONT_LOCAL,
 ]
 
 router = Router()
@@ -45,6 +52,15 @@ def load_font(size: int):
                 return ImageFont.truetype(path, size)
             except OSError:
                 continue
+
+    if not os.path.exists(FALLBACK_FONT_LOCAL):
+        try:
+            urllib.request.urlretrieve(FALLBACK_FONT_URL, FALLBACK_FONT_LOCAL)
+            if os.path.exists(FALLBACK_FONT_LOCAL):
+                return ImageFont.truetype(FALLBACK_FONT_LOCAL, size)
+        except Exception as e:
+            print(f"Չհաջողվեց բեռնել տառատեսակը: {e}")
+
     raise RuntimeError(
         "Հայերեն տառատեսակ չգտնվեց (DejaVuSans.ttf կամ NotoSansArmenian-Regular.ttf): "
         "Համոզվիր, որ .ttf ֆայլը գտնվում է նախագծի թղթապանակում և ներառված է Railway deploy-ում։"
@@ -52,7 +68,7 @@ def load_font(size: int):
 
 
 def safe_pdf_filename(child_name: str) -> str:
-    """Ստեղծում է անվտանգ PDF ֆայլի անուն՝ առանց բարդ սիմվոլների խնդիրների։"""
+    """Ստեղծում է անվտանգ PDF ֆայլի անուն։"""
     cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", child_name).strip("_")
     return f"Dzmer_Papik_{cleaned or 'Child'}.pdf"
 
